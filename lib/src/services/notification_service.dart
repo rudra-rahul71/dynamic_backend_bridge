@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -26,6 +27,18 @@ abstract class NotificationService {
     required String title,
     required String body,
     required Duration duration,
+    String? channelId,
+    String? channelName,
+    String? channelDescription,
+  });
+
+  /// Schedules a notification at a specific [scheduledDateTime].
+  Future<void> scheduleNotificationAtDateTime({
+    required int id,
+    required String title,
+    String? body,
+    required DateTime scheduledDateTime,
+    Map<String, dynamic>? payload,
     String? channelId,
     String? channelName,
     String? channelDescription,
@@ -123,7 +136,7 @@ class LocalNotificationService implements NotificationService {
       _initCompleter?.complete();
     } catch (e, stack) {
       debugPrint('LocalNotificationService initialization failed: $e\n$stack');
-      _initCompleter?.completeError(e, stack);
+      _initCompleter?.complete();
       _initCompleter = null;
     }
   }
@@ -254,6 +267,72 @@ class LocalNotificationService implements NotificationService {
       }
     } catch (e) {
       debugPrint('LocalNotificationService scheduleNotification error: $e');
+    }
+  }
+
+  @override
+  Future<void> scheduleNotificationAtDateTime({
+    required int id,
+    required String title,
+    String? body,
+    required DateTime scheduledDateTime,
+    Map<String, dynamic>? payload,
+    String? channelId,
+    String? channelName,
+    String? channelDescription,
+  }) async {
+    if (kIsWeb) return;
+
+    if (!_isInitialized) {
+      await initialize();
+    }
+
+    final scheduledDate = tz.TZDateTime.from(scheduledDateTime, tz.local);
+    if (scheduledDate.isBefore(tz.TZDateTime.now(tz.local))) return;
+
+    final details = _getNotificationDetails(
+      channelId: channelId ?? defaultChannelId,
+      channelName: channelName ?? defaultChannelName,
+      channelDescription: channelDescription ?? defaultChannelDescription,
+    );
+
+    final payloadString = payload != null ? jsonEncode(payload) : null;
+
+    try {
+      // Try exact alarm scheduling first
+      await _notificationsPlugin.zonedSchedule(
+        id: id,
+        title: title,
+        body: body,
+        scheduledDate: scheduledDate,
+        notificationDetails: details,
+        androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+        payload: payloadString,
+      );
+    } on PlatformException catch (e) {
+      debugPrint(
+        'LocalNotificationService exact alarm failed ($e). Retrying with inexact schedule.',
+      );
+      // Safe fallback if exact alarm permission is denied on Android 12+
+      try {
+        await _notificationsPlugin.zonedSchedule(
+          id: id,
+          title: title,
+          body: body,
+          scheduledDate: scheduledDate,
+          notificationDetails: details,
+          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+          payload: payloadString,
+        );
+      } catch (retryError) {
+        debugPrint(
+          'LocalNotificationService scheduleNotificationAtDateTime fallback error: $retryError',
+        );
+      }
+    } catch (e) {
+      debugPrint(
+        'LocalNotificationService scheduleNotificationAtDateTime error: $e',
+      );
     }
   }
 

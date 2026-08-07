@@ -66,7 +66,7 @@ class HomeScreen extends ConsumerWidget {
                       return null;
                     },
                     onComplete: (newConfig) async {
-                      final newOverrides = await DynamicBackendBridge.initialize(
+                      await DynamicBackendBridge.initialize(
                         config: newConfig,
                         defaultSupabaseUrl: 'https://your-project.supabase.co',
                         defaultSupabaseAnonKey: 'your-anon-key',
