@@ -26,19 +26,24 @@ Future<void> handleFCMDataMessage(
   final action = message.data['action'];
 
   if (action == 'SYNC_SCHEDULE') {
-    final rawTaskId = message.data['taskId'] ?? message.data['id'];
+    final rawTaskId =
+        message.data['task_id'] ??
+        message.data['taskId'] ??
+        message.data['id'];
     if (rawTaskId == null) return;
 
     final int id = rawTaskId is int
         ? rawTaskId
-        : (int.tryParse(rawTaskId.toString()) ?? rawTaskId.toString().hashCode);
+        : (int.tryParse(rawTaskId.toString()) ??
+            (rawTaskId.toString().hashCode.abs() % 2147483647));
 
     final title = message.data['title']?.toString() ??
         message.notification?.title ??
         'Notification';
     final body = message.data['body']?.toString() ?? message.notification?.body;
 
-    final rawTime = message.data['notificationTime'] ??
+    final rawTime = message.data['notification_time'] ??
+        message.data['notificationTime'] ??
         message.data['scheduledTime'] ??
         message.data['scheduledDateTime'];
 
@@ -54,12 +59,16 @@ Future<void> handleFCMDataMessage(
       }
     }
   } else if (action == 'CANCEL_SCHEDULE') {
-    final rawTaskId = message.data['taskId'] ?? message.data['id'];
+    final rawTaskId =
+        message.data['task_id'] ??
+        message.data['taskId'] ??
+        message.data['id'];
     if (rawTaskId == null) return;
 
     final int id = rawTaskId is int
         ? rawTaskId
-        : (int.tryParse(rawTaskId.toString()) ?? rawTaskId.toString().hashCode);
+        : (int.tryParse(rawTaskId.toString()) ??
+            (rawTaskId.toString().hashCode.abs() % 2147483647));
 
     await service.cancelNotification(id);
   }
