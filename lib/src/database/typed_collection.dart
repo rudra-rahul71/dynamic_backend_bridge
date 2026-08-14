@@ -16,20 +16,40 @@ class TypedCollection<T> {
     required this.fromMap,
   }) : _repo = repo;
 
+  /// Saves a single item with [id].
   Future<void> save(T item, String id) {
     return _repo.saveMap(collection: collectionName, id: id, data: toMap(item));
   }
 
-  Future<List<T>> fetch({List<QueryFilter>? filters}) async {
+  /// Saves multiple items in a single batch operation.
+  Future<void> saveBatch(List<T> items) {
+    if (items.isEmpty) return Future.value();
+    final payload = items.map((item) => toMap(item)).toList();
+    return _repo.saveMapBatch(collection: collectionName, items: payload);
+  }
+
+  /// Fetches items matching [filters], with optional [orderBy], [ascending], [limit], and [offset].
+  Future<List<T>> fetch({
+    List<QueryFilter>? filters,
+    String? orderBy,
+    bool ascending = true,
+    int? limit,
+    int? offset,
+  }) async {
     final list = await _repo.fetchMap(
       collection: collectionName,
       filters: filters,
+      orderBy: orderBy,
+      ascending: ascending,
+      limit: limit,
+      offset: offset,
     );
     return list
         .map((map) => fromMap(map, map[primaryKeyField]?.toString() ?? ''))
         .toList();
   }
 
+  /// Watches items matching [filters] in realtime.
   Stream<List<T>> watch({List<QueryFilter>? filters}) {
     return _repo
         .watchMap(
@@ -46,10 +66,21 @@ class TypedCollection<T> {
         );
   }
 
+  /// Deletes a single item by [id].
   Future<void> delete(String id) {
     return _repo.deleteMap(
       collection: collectionName,
       id: id,
+      primaryKey: primaryKeyField,
+    );
+  }
+
+  /// Deletes multiple items by [ids] in a single batch operation.
+  Future<void> deleteBatch(List<String> ids) {
+    if (ids.isEmpty) return Future.value();
+    return _repo.deleteMapBatch(
+      collection: collectionName,
+      ids: ids,
       primaryKey: primaryKeyField,
     );
   }
