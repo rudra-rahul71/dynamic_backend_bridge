@@ -1,5 +1,9 @@
+import 'dart:async';
+import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:dynamic_backend_bridge/dynamic_backend_bridge.dart';
+import 'package:dynamic_backend_bridge/src/database/supabase_database_impl.dart';
 
 class FakeDatabaseRepository implements DatabaseRepository {
   final Map<String, List<Map<String, dynamic>>> storage = {};
@@ -132,6 +136,79 @@ void main() {
         ],
       );
       expect(inResults.length, equals(2));
+    });
+  });
+
+  group('Transient Error Detection & Resiliency Tests', () {
+    test('identifies PGRST303 code as transient', () {
+      const error = PostgrestException(
+        message: 'JWT error',
+        code: 'PGRST303',
+      );
+      expect(SupabaseDatabaseImpl.isTransientError(error), isTrue);
+    });
+
+    test('identifies "JWT issued at future" message as transient', () {
+      const error = PostgrestException(
+        message: 'Error: JWT issued at future (2026-08-14)',
+      );
+      expect(SupabaseDatabaseImpl.isTransientError(error), isTrue);
+    });
+
+    test('identifies "JWSError" and "JWT expired" as transient', () {
+      const err1 = PostgrestException(message: 'JWSError (CompactDecodeError)');
+      const err2 = PostgrestException(message: 'JWT expired');
+      expect(SupabaseDatabaseImpl.isTransientError(err1), isTrue);
+      expect(SupabaseDatabaseImpl.isTransientError(err2), isTrue);
+    });
+
+    test('identifies Unauthorized details as transient', () {
+      const error = PostgrestException(
+        message: 'Request failed',
+        details: 'Unauthorized token',
+      );
+      expect(SupabaseDatabaseImpl.isTransientError(error), isTrue);
+    });
+
+    test('identifies network exceptions and string patterns as transient', () {
+      expect(
+        SupabaseDatabaseImpl.isTransientError(
+          TimeoutException('Connection timed out'),
+        ),
+        isTrue,
+      );
+      expect(
+        SupabaseDatabaseImpl.isTransientError(
+          const SocketException('Failed host lookup'),
+        ),
+        isTrue,
+      );
+      expect(
+        SupabaseDatabaseImpl.isTransientError(
+          Exception('ClientException: Connection refused'),
+        ),
+        isTrue,
+      );
+      expect(
+        SupabaseDatabaseImpl.isTransientError(
+          Exception('PGRST303: server clock skew'),
+        ),
+        isTrue,
+      );
+    });
+
+    test('identifies permanent errors as non-transient', () {
+      const syntaxError = PostgrestException(
+        message: 'column "foo" does not exist',
+        code: '42703',
+      );
+      expect(SupabaseDatabaseImpl.isTransientError(syntaxError), isFalse);
+
+      final formatException = FormatException('Invalid payload format');
+      expect(SupabaseDatabaseImpl.isTransientError(formatException), isFalse);
+
+      final genericException = Exception('Validation error: field is required');
+      expect(SupabaseDatabaseImpl.isTransientError(genericException), isFalse);
     });
   });
 }
