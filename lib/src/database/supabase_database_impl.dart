@@ -25,6 +25,19 @@ Map<String, dynamic> _serializeDateTimes(Map<String, dynamic> map) {
   return result;
 }
 
+dynamic _serializeFilterValue(dynamic value) {
+  if (value is DateTime) {
+    return value.toUtc().toIso8601String();
+  }
+  if (value is List) {
+    return value.map((item) {
+      if (item is DateTime) return item.toUtc().toIso8601String();
+      return item;
+    }).toList();
+  }
+  return value;
+}
+
 class SupabaseDatabaseImpl implements DatabaseRepository {
   final SupabaseClient client;
   final String schema;
@@ -51,33 +64,57 @@ class SupabaseDatabaseImpl implements DatabaseRepository {
   }
 
   @override
+  Future<void> saveMapBatch({
+    required String collection,
+    required List<Map<String, dynamic>> items,
+  }) async {
+    if (items.isEmpty) return;
+    final payloads = items.map((data) => _serializeDateTimes(data)).toList();
+    await _from(collection).upsert(payloads);
+  }
+
+  @override
   Future<List<Map<String, dynamic>>> fetchMap({
     required String collection,
     List<QueryFilter>? filters,
+    String? orderBy,
+    bool ascending = true,
+    int? limit,
+    int? offset,
   }) async {
     dynamic query = _from(collection).select();
     if (filters != null && filters.isNotEmpty) {
       for (final filter in filters) {
+        final val = _serializeFilterValue(filter.value);
         query = switch (filter.operator) {
-          FilterOperator.equal => query.eq(filter.field, filter.value),
-          FilterOperator.notEqual => query.neq(filter.field, filter.value),
-          FilterOperator.greaterThan => query.gt(filter.field, filter.value),
+          FilterOperator.equal => query.eq(filter.field, val),
+          FilterOperator.notEqual => query.neq(filter.field, val),
+          FilterOperator.greaterThan => query.gt(filter.field, val),
           FilterOperator.greaterThanOrEqual => query.gte(
             filter.field,
-            filter.value,
+            val,
           ),
-          FilterOperator.lessThan => query.lt(filter.field, filter.value),
+          FilterOperator.lessThan => query.lt(filter.field, val),
           FilterOperator.lessThanOrEqual => query.lte(
             filter.field,
-            filter.value,
+            val,
           ),
           FilterOperator.inFilter => query.inFilter(
             filter.field,
-            filter.value as List,
+            val as List,
           ),
         };
       }
     }
+    if (orderBy != null) {
+      query = query.order(orderBy, ascending: ascending);
+    }
+    if (offset != null && limit != null) {
+      query = query.range(offset, offset + limit - 1);
+    } else if (limit != null) {
+      query = query.limit(limit);
+    }
+
     final List response = await query;
     return response
         .map((item) => Map<String, dynamic>.from(item as Map))
@@ -94,31 +131,32 @@ class SupabaseDatabaseImpl implements DatabaseRepository {
 
     if (filters != null && filters.isNotEmpty) {
       for (final filter in filters) {
+        final val = _serializeFilterValue(filter.value);
         filterBuilder = switch (filter.operator) {
-          FilterOperator.equal => filterBuilder.eq(filter.field, filter.value),
+          FilterOperator.equal => filterBuilder.eq(filter.field, val),
           FilterOperator.notEqual => filterBuilder.neq(
             filter.field,
-            filter.value,
+            val,
           ),
           FilterOperator.greaterThan => filterBuilder.gt(
             filter.field,
-            filter.value,
+            val,
           ),
           FilterOperator.greaterThanOrEqual => filterBuilder.gte(
             filter.field,
-            filter.value,
+            val,
           ),
           FilterOperator.lessThan => filterBuilder.lt(
             filter.field,
-            filter.value,
+            val,
           ),
           FilterOperator.lessThanOrEqual => filterBuilder.lte(
             filter.field,
-            filter.value,
+            val,
           ),
           FilterOperator.inFilter => filterBuilder.inFilter(
             filter.field,
-            filter.value as List,
+            val as List,
           ),
         };
       }
@@ -139,5 +177,16 @@ class SupabaseDatabaseImpl implements DatabaseRepository {
   }) async {
     final parsedId = int.tryParse(id) ?? id;
     await _from(collection).delete().eq(primaryKey, parsedId);
+  }
+
+  @override
+  Future<void> deleteMapBatch({
+    required String collection,
+    required List<String> ids,
+    String primaryKey = 'id',
+  }) async {
+    if (ids.isEmpty) return;
+    final parsedIds = ids.map((id) => int.tryParse(id) ?? id).toList();
+    await _from(collection).delete().inFilter(primaryKey, parsedIds);
   }
 }

@@ -11,30 +11,77 @@ class FakeDatabaseRepository implements DatabaseRepository {
     required Map<String, dynamic> data,
   }) async {
     storage.putIfAbsent(collection, () => []);
-    storage[collection]!.add({...data, 'id': id});
+    storage[collection]!.removeWhere((item) => item['id'] == id || item['uuid'] == id);
+    storage[collection]!.add({...data, if (id.isNotEmpty) 'id': id});
+  }
+
+  @override
+  Future<void> saveMapBatch({
+    required String collection,
+    required List<Map<String, dynamic>> items,
+  }) async {
+    storage.putIfAbsent(collection, () => []);
+    for (final item in items) {
+      final id = item['id'] ?? item['uuid'];
+      if (id != null) {
+        storage[collection]!.removeWhere((x) => x['id'] == id || x['uuid'] == id);
+      }
+      storage[collection]!.add(Map<String, dynamic>.from(item));
+    }
   }
 
   @override
   Future<List<Map<String, dynamic>>> fetchMap({
     required String collection,
     List<QueryFilter>? filters,
+    String? orderBy,
+    bool ascending = true,
+    int? limit,
+    int? offset,
   }) async {
-    final list = storage[collection] ?? [];
-    if (filters == null || filters.isEmpty) return list;
-    return list.where((item) {
-      return filters.every((filter) {
-        final val = item[filter.field];
-        return switch (filter.operator) {
-          FilterOperator.equal => val == filter.value,
-          FilterOperator.notEqual => val != filter.value,
-          FilterOperator.greaterThan => val > filter.value,
-          FilterOperator.greaterThanOrEqual => val >= filter.value,
-          FilterOperator.lessThan => val < filter.value,
-          FilterOperator.lessThanOrEqual => val <= filter.value,
-          FilterOperator.inFilter => (filter.value as List).contains(val),
-        };
+    List<Map<String, dynamic>> list = List.from(storage[collection] ?? []);
+    if (filters != null && filters.isNotEmpty) {
+      list = list.where((item) {
+        return filters.every((filter) {
+          final val = item[filter.field];
+          final filterVal = filter.value is DateTime
+              ? (filter.value as DateTime).toUtc().toIso8601String()
+              : filter.value;
+          final itemVal = val is DateTime
+              ? val.toUtc().toIso8601String()
+              : val;
+
+          return switch (filter.operator) {
+            FilterOperator.equal => itemVal == filterVal,
+            FilterOperator.notEqual => itemVal != filterVal,
+            FilterOperator.greaterThan => (itemVal as Comparable).compareTo(filterVal) > 0,
+            FilterOperator.greaterThanOrEqual => (itemVal as Comparable).compareTo(filterVal) >= 0,
+            FilterOperator.lessThan => (itemVal as Comparable).compareTo(filterVal) < 0,
+            FilterOperator.lessThanOrEqual => (itemVal as Comparable).compareTo(filterVal) <= 0,
+            FilterOperator.inFilter => (filter.value as List).contains(val),
+          };
+        });
+      }).toList();
+    }
+
+    if (orderBy != null) {
+      list.sort((a, b) {
+        final valA = a[orderBy] as Comparable?;
+        final valB = b[orderBy] as Comparable?;
+        if (valA == null && valB == null) return 0;
+        if (valA == null) return ascending ? -1 : 1;
+        if (valB == null) return ascending ? 1 : -1;
+        return ascending ? valA.compareTo(valB) : valB.compareTo(valA);
       });
-    }).toList();
+    }
+
+    final start = offset ?? 0;
+    if (start >= list.length) return [];
+    var end = list.length;
+    if (limit != null) {
+      end = (start + limit).clamp(0, list.length);
+    }
+    return list.sublist(start, end);
   }
 
   @override
@@ -56,14 +103,32 @@ class FakeDatabaseRepository implements DatabaseRepository {
       (item) => item[primaryKey]?.toString() == id,
     );
   }
+
+  @override
+  Future<void> deleteMapBatch({
+    required String collection,
+    required List<String> ids,
+    String primaryKey = 'id',
+  }) async {
+    final idSet = ids.toSet();
+    storage[collection]?.removeWhere(
+      (item) => idSet.contains(item[primaryKey]?.toString()),
+    );
+  }
 }
 
 class SampleModel {
   final String uuid;
   final String name;
   final int age;
+  final DateTime? createdAt;
 
-  SampleModel({required this.uuid, required this.name, required this.age});
+  SampleModel({
+    required this.uuid,
+    required this.name,
+    required this.age,
+    this.createdAt,
+  });
 }
 
 void main() {
@@ -81,11 +146,13 @@ void main() {
           'uuid': item.uuid,
           'name': item.name,
           'age': item.age,
+          if (item.createdAt != null) 'created_at': item.createdAt!.toUtc().toIso8601String(),
         },
         fromMap: (map, id) => SampleModel(
           uuid: id,
           name: map['name'] as String,
           age: map['age'] as int,
+          createdAt: map['created_at'] != null ? DateTime.parse(map['created_at']) : null,
         ),
       );
     });
@@ -100,14 +167,21 @@ void main() {
       expect(results.first.name, equals('Alice'));
     });
 
-    test('QueryFilter supports all operators', () async {
+    test('QueryFilter supports all operators including DateTime ranges', () async {
+      final t1 = DateTime.utc(2026, 1, 1);
+      final t2 = DateTime.utc(2026, 6, 1);
+      final t3 = DateTime.utc(2026, 12, 1);
+
       await collection.save(
-        SampleModel(uuid: '1', name: 'Alice', age: 20),
+        SampleModel(uuid: '1', name: 'Alice', age: 20, createdAt: t1),
         '1',
       );
-      await collection.save(SampleModel(uuid: '2', name: 'Bob', age: 30), '2');
       await collection.save(
-        SampleModel(uuid: '3', name: 'Charlie', age: 40),
+        SampleModel(uuid: '2', name: 'Bob', age: 30, createdAt: t2),
+        '2',
+      );
+      await collection.save(
+        SampleModel(uuid: '3', name: 'Charlie', age: 40, createdAt: t3),
         '3',
       );
 
@@ -132,6 +206,66 @@ void main() {
         ],
       );
       expect(inResults.length, equals(2));
+
+      // DateTime range filter test
+      final dateRangeResults = await collection.fetch(
+        filters: [
+          QueryFilter.gte('created_at', DateTime.utc(2026, 5, 1)),
+          QueryFilter.lte('created_at', DateTime.utc(2026, 12, 31)),
+        ],
+      );
+      expect(dateRangeResults.length, equals(2));
+      expect(dateRangeResults.map((e) => e.name), containsAll(['Bob', 'Charlie']));
+    });
+
+    test('Batch save and batch delete operations', () async {
+      final users = [
+        SampleModel(uuid: 'u1', name: 'User 1', age: 21),
+        SampleModel(uuid: 'u2', name: 'User 2', age: 22),
+        SampleModel(uuid: 'u3', name: 'User 3', age: 23),
+      ];
+
+      await collection.saveBatch(users);
+      final all = await collection.fetch();
+      expect(all.length, equals(3));
+
+      await collection.deleteBatch(['u1', 'u3']);
+      final remaining = await collection.fetch();
+      expect(remaining.length, equals(1));
+      expect(remaining.first.uuid, equals('u2'));
+    });
+
+    test('Server-side ordering, limit, and offset pagination', () async {
+      await collection.saveBatch([
+        SampleModel(uuid: '1', name: 'Alpha', age: 10),
+        SampleModel(uuid: '2', name: 'Beta', age: 20),
+        SampleModel(uuid: '3', name: 'Gamma', age: 30),
+        SampleModel(uuid: '4', name: 'Delta', age: 40),
+      ]);
+
+      // Order by age descending
+      final descResults = await collection.fetch(
+        orderBy: 'age',
+        ascending: false,
+      );
+      expect(descResults.map((u) => u.age).toList(), equals([40, 30, 20, 10]));
+
+      // Pagination with limit
+      final limitResults = await collection.fetch(
+        orderBy: 'age',
+        ascending: true,
+        limit: 2,
+      );
+      expect(limitResults.map((u) => u.age).toList(), equals([10, 20]));
+
+      // Pagination with limit and offset
+      final page2 = await collection.fetch(
+        orderBy: 'age',
+        ascending: true,
+        limit: 2,
+        offset: 2,
+      );
+      expect(page2.map((u) => u.age).toList(), equals([30, 40]));
     });
   });
 }
