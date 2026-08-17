@@ -267,5 +267,32 @@ void main() {
       );
       expect(page2.map((u) => u.age).toList(), equals([30, 40]));
     });
+
+    test('TypedCollection saveBatch embeds primaryKeyField using getId when omitted in toMap', () async {
+      final collectionWithGetId = TypedCollection<SampleModel>(
+        repo: repo,
+        collectionName: 'users_without_id_in_map',
+        primaryKeyField: 'uuid',
+        toMap: (item) => {
+          'name': item.name,
+          'age': item.age,
+        },
+        fromMap: (map, id) => SampleModel(
+          uuid: id,
+          name: map['name'] as String,
+          age: map['age'] as int,
+        ),
+        getId: (item) => item.uuid,
+      );
+
+      await collectionWithGetId.saveBatch([
+        SampleModel(uuid: 'id-1', name: 'Item 1', age: 25),
+        SampleModel(uuid: 'id-2', name: 'Item 2', age: 35),
+      ]);
+
+      final saved = await collectionWithGetId.fetch();
+      expect(saved.length, equals(2));
+      expect(saved.map((s) => s.uuid).toSet(), equals({'id-1', 'id-2'}));
+    });
   });
 }

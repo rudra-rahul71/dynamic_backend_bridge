@@ -7,6 +7,7 @@ class TypedCollection<T> {
   final String primaryKeyField;
   final Map<String, dynamic> Function(T) toMap;
   final T Function(Map<String, dynamic> map, String id) fromMap;
+  final String Function(T)? getId;
 
   TypedCollection({
     required DatabaseRepository repo,
@@ -14,6 +15,7 @@ class TypedCollection<T> {
     this.primaryKeyField = 'id',
     required this.toMap,
     required this.fromMap,
+    this.getId,
   }) : _repo = repo;
 
   /// Saves a single item with [id].
@@ -24,7 +26,16 @@ class TypedCollection<T> {
   /// Saves multiple items in a single batch operation.
   Future<void> saveBatch(List<T> items) {
     if (items.isEmpty) return Future.value();
-    final payload = items.map((item) => toMap(item)).toList();
+    final payload = items.map((item) {
+      final map = Map<String, dynamic>.from(toMap(item));
+      if (getId != null) {
+        final id = getId!(item);
+        if (id.isNotEmpty && !map.containsKey(primaryKeyField)) {
+          map[primaryKeyField] = id;
+        }
+      }
+      return map;
+    }).toList();
     return _repo.saveMapBatch(collection: collectionName, items: payload);
   }
 
