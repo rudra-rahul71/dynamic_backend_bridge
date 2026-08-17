@@ -122,8 +122,9 @@ class LocalNotificationService implements NotificationService {
       await requestPermissions();
       _initCompleter?.complete();
     } catch (e, stack) {
-      debugPrint('LocalNotificationService initialization failed: $e\n$stack');
-      _initCompleter?.completeError(e, stack);
+      debugPrint('LocalNotificationService initialization warning: $e');
+      _isInitialized = false;
+      _initCompleter?.complete();
       _initCompleter = null;
     }
   }
