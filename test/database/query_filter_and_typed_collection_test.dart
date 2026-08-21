@@ -11,7 +11,9 @@ class FakeDatabaseRepository implements DatabaseRepository {
     required Map<String, dynamic> data,
   }) async {
     storage.putIfAbsent(collection, () => []);
-    storage[collection]!.removeWhere((item) => item['id'] == id || item['uuid'] == id);
+    storage[collection]!.removeWhere(
+      (item) => item['id'] == id || item['uuid'] == id,
+    );
     storage[collection]!.add({...data, if (id.isNotEmpty) 'id': id});
   }
 
@@ -24,7 +26,9 @@ class FakeDatabaseRepository implements DatabaseRepository {
     for (final item in items) {
       final id = item['id'] ?? item['uuid'];
       if (id != null) {
-        storage[collection]!.removeWhere((x) => x['id'] == id || x['uuid'] == id);
+        storage[collection]!.removeWhere(
+          (x) => x['id'] == id || x['uuid'] == id,
+        );
       }
       storage[collection]!.add(Map<String, dynamic>.from(item));
     }
@@ -47,17 +51,19 @@ class FakeDatabaseRepository implements DatabaseRepository {
           final filterVal = filter.value is DateTime
               ? (filter.value as DateTime).toUtc().toIso8601String()
               : filter.value;
-          final itemVal = val is DateTime
-              ? val.toUtc().toIso8601String()
-              : val;
+          final itemVal = val is DateTime ? val.toUtc().toIso8601String() : val;
 
           return switch (filter.operator) {
             FilterOperator.equal => itemVal == filterVal,
             FilterOperator.notEqual => itemVal != filterVal,
-            FilterOperator.greaterThan => (itemVal as Comparable).compareTo(filterVal) > 0,
-            FilterOperator.greaterThanOrEqual => (itemVal as Comparable).compareTo(filterVal) >= 0,
-            FilterOperator.lessThan => (itemVal as Comparable).compareTo(filterVal) < 0,
-            FilterOperator.lessThanOrEqual => (itemVal as Comparable).compareTo(filterVal) <= 0,
+            FilterOperator.greaterThan =>
+              (itemVal as Comparable).compareTo(filterVal) > 0,
+            FilterOperator.greaterThanOrEqual =>
+              (itemVal as Comparable).compareTo(filterVal) >= 0,
+            FilterOperator.lessThan =>
+              (itemVal as Comparable).compareTo(filterVal) < 0,
+            FilterOperator.lessThanOrEqual =>
+              (itemVal as Comparable).compareTo(filterVal) <= 0,
             FilterOperator.inFilter => (filter.value as List).contains(val),
           };
         });
@@ -146,13 +152,16 @@ void main() {
           'uuid': item.uuid,
           'name': item.name,
           'age': item.age,
-          if (item.createdAt != null) 'created_at': item.createdAt!.toUtc().toIso8601String(),
+          if (item.createdAt != null)
+            'created_at': item.createdAt!.toUtc().toIso8601String(),
         },
         fromMap: (map, id) => SampleModel(
           uuid: id,
           name: map['name'] as String,
           age: map['age'] as int,
-          createdAt: map['created_at'] != null ? DateTime.parse(map['created_at']) : null,
+          createdAt: map['created_at'] != null
+              ? DateTime.parse(map['created_at'])
+              : null,
         ),
       );
     });
@@ -167,56 +176,62 @@ void main() {
       expect(results.first.name, equals('Alice'));
     });
 
-    test('QueryFilter supports all operators including DateTime ranges', () async {
-      final t1 = DateTime.utc(2026, 1, 1);
-      final t2 = DateTime.utc(2026, 6, 1);
-      final t3 = DateTime.utc(2026, 12, 1);
+    test(
+      'QueryFilter supports all operators including DateTime ranges',
+      () async {
+        final t1 = DateTime.utc(2026, 1, 1);
+        final t2 = DateTime.utc(2026, 6, 1);
+        final t3 = DateTime.utc(2026, 12, 1);
 
-      await collection.save(
-        SampleModel(uuid: '1', name: 'Alice', age: 20, createdAt: t1),
-        '1',
-      );
-      await collection.save(
-        SampleModel(uuid: '2', name: 'Bob', age: 30, createdAt: t2),
-        '2',
-      );
-      await collection.save(
-        SampleModel(uuid: '3', name: 'Charlie', age: 40, createdAt: t3),
-        '3',
-      );
+        await collection.save(
+          SampleModel(uuid: '1', name: 'Alice', age: 20, createdAt: t1),
+          '1',
+        );
+        await collection.save(
+          SampleModel(uuid: '2', name: 'Bob', age: 30, createdAt: t2),
+          '2',
+        );
+        await collection.save(
+          SampleModel(uuid: '3', name: 'Charlie', age: 40, createdAt: t3),
+          '3',
+        );
 
-      final gteResults = await collection.fetch(
-        filters: [QueryFilter.gte('age', 30)],
-      );
-      expect(gteResults.length, equals(2));
+        final gteResults = await collection.fetch(
+          filters: [QueryFilter.gte('age', 30)],
+        );
+        expect(gteResults.length, equals(2));
 
-      final lteResults = await collection.fetch(
-        filters: [QueryFilter.lte('age', 20)],
-      );
-      expect(lteResults.length, equals(1));
+        final lteResults = await collection.fetch(
+          filters: [QueryFilter.lte('age', 20)],
+        );
+        expect(lteResults.length, equals(1));
 
-      final neqResults = await collection.fetch(
-        filters: [QueryFilter.neq('name', 'Bob')],
-      );
-      expect(neqResults.length, equals(2));
+        final neqResults = await collection.fetch(
+          filters: [QueryFilter.neq('name', 'Bob')],
+        );
+        expect(neqResults.length, equals(2));
 
-      final inResults = await collection.fetch(
-        filters: [
-          QueryFilter.inFilter('name', ['Alice', 'Charlie']),
-        ],
-      );
-      expect(inResults.length, equals(2));
+        final inResults = await collection.fetch(
+          filters: [
+            QueryFilter.inFilter('name', ['Alice', 'Charlie']),
+          ],
+        );
+        expect(inResults.length, equals(2));
 
-      // DateTime range filter test
-      final dateRangeResults = await collection.fetch(
-        filters: [
-          QueryFilter.gte('created_at', DateTime.utc(2026, 5, 1)),
-          QueryFilter.lte('created_at', DateTime.utc(2026, 12, 31)),
-        ],
-      );
-      expect(dateRangeResults.length, equals(2));
-      expect(dateRangeResults.map((e) => e.name), containsAll(['Bob', 'Charlie']));
-    });
+        // DateTime range filter test
+        final dateRangeResults = await collection.fetch(
+          filters: [
+            QueryFilter.gte('created_at', DateTime.utc(2026, 5, 1)),
+            QueryFilter.lte('created_at', DateTime.utc(2026, 12, 31)),
+          ],
+        );
+        expect(dateRangeResults.length, equals(2));
+        expect(
+          dateRangeResults.map((e) => e.name),
+          containsAll(['Bob', 'Charlie']),
+        );
+      },
+    );
 
     test('Batch save and batch delete operations', () async {
       final users = [

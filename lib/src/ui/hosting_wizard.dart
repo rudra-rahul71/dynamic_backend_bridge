@@ -97,10 +97,14 @@ class _HostingWizardState extends State<HostingWizard> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+
     return Stack(
       children: [
         Scaffold(
-          backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+          backgroundColor: theme.scaffoldBackgroundColor,
           body: Center(
             child: SingleChildScrollView(
               child: Padding(
@@ -112,12 +116,18 @@ class _HostingWizardState extends State<HostingWizard> {
                   constraints: const BoxConstraints(maxWidth: 500),
                   padding: const EdgeInsets.all(24.0),
                   decoration: BoxDecoration(
-                    color: Theme.of(context).colorScheme.surface,
+                    color: colorScheme.surface,
                     borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: Colors.white.withOpacity(0.08)),
+                    border: Border.all(
+                      color: colorScheme.onSurface.withValues(
+                        alpha: isDark ? 0.08 : 0.12,
+                      ),
+                    ),
                     boxShadow: [
                       BoxShadow(
-                        color: Colors.black.withOpacity(0.3),
+                        color: Colors.black.withValues(
+                          alpha: isDark ? 0.3 : 0.06,
+                        ),
                         blurRadius: 20,
                         offset: const Offset(0, 10),
                       ),
@@ -126,8 +136,8 @@ class _HostingWizardState extends State<HostingWizard> {
                   child: AnimatedSwitcher(
                     duration: const Duration(milliseconds: 300),
                     child: _currentStep == 0
-                        ? _buildSelectionStep()
-                        : _buildConfigStep(),
+                        ? _buildSelectionStep(context)
+                        : _buildConfigStep(context),
                   ),
                 ),
               ),
@@ -140,11 +150,15 @@ class _HostingWizardState extends State<HostingWizard> {
             child: Material(
               type: MaterialType.transparency,
               child: Card(
-                color: const Color(0xFF1E1E1E),
+                color: colorScheme.surface,
                 elevation: 8,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(16),
-                  side: BorderSide(color: Colors.white.withOpacity(0.08)),
+                  side: BorderSide(
+                    color: colorScheme.onSurface.withValues(
+                      alpha: isDark ? 0.08 : 0.12,
+                    ),
+                  ),
                 ),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(
@@ -160,8 +174,8 @@ class _HostingWizardState extends State<HostingWizard> {
                         _selectedType == BackendType.customSupabase
                             ? 'Validating Supabase Connection...'
                             : 'Initializing Cloud Services...',
-                        style: const TextStyle(
-                          color: Colors.white,
+                        style: TextStyle(
+                          color: colorScheme.onSurface,
                           fontSize: 16,
                           fontWeight: FontWeight.w500,
                         ),
@@ -177,15 +191,17 @@ class _HostingWizardState extends State<HostingWizard> {
     );
   }
 
-  Widget _buildSelectionStep() {
+  Widget _buildSelectionStep(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+
     return Column(
       key: const ValueKey('selection-step'),
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
+        Text(
           'Choose Data Storage',
           style: TextStyle(
-            color: Colors.white,
+            color: colorScheme.onSurface,
             fontSize: 24,
             fontWeight: FontWeight.bold,
             letterSpacing: -0.5,
@@ -195,13 +211,14 @@ class _HostingWizardState extends State<HostingWizard> {
         Text(
           'Select where your application data will be stored. You can use our default managed cloud or connect your own Supabase project / self-hosted server.',
           style: TextStyle(
-            color: Colors.white.withOpacity(0.6),
+            color: colorScheme.onSurfaceVariant,
             fontSize: 13,
             height: 1.4,
           ),
         ),
         const SizedBox(height: 24),
         _buildSelectionCard(
+          context: context,
           type: BackendType.managed,
           title: 'Our Managed Cloud',
           subtitle: 'Supabase Cloud',
@@ -212,6 +229,7 @@ class _HostingWizardState extends State<HostingWizard> {
         ),
         const SizedBox(height: 14),
         _buildSelectionCard(
+          context: context,
           type: BackendType.customSupabase,
           title: 'Your Own Supabase Server',
           subtitle: 'Supabase Cloud or Docker VPS',
@@ -226,6 +244,7 @@ class _HostingWizardState extends State<HostingWizard> {
   }
 
   Widget _buildSelectionCard({
+    required BuildContext context,
     required BackendType type,
     required String title,
     required String subtitle,
@@ -234,6 +253,10 @@ class _HostingWizardState extends State<HostingWizard> {
     required String difficulty,
     required Color difficultyColor,
   }) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+
     return InkWell(
       onTap: () => _selectType(type),
       borderRadius: BorderRadius.circular(12),
@@ -241,9 +264,15 @@ class _HostingWizardState extends State<HostingWizard> {
         width: double.infinity,
         padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 14.0),
         decoration: BoxDecoration(
-          color: const Color(0xFF262626),
+          color: isDark
+              ? const Color(0xFF262626)
+              : colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: Colors.white.withOpacity(0.08)),
+          border: Border.all(
+            color: colorScheme.onSurface.withValues(
+              alpha: isDark ? 0.08 : 0.12,
+            ),
+          ),
         ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.center,
@@ -252,9 +281,12 @@ class _HostingWizardState extends State<HostingWizard> {
               width: 40,
               height: 40,
               decoration: BoxDecoration(
-                color: color.withOpacity(0.12),
+                color: color.withValues(alpha: 0.12),
                 shape: BoxShape.circle,
-                border: Border.all(color: color.withOpacity(0.3), width: 1.5),
+                border: Border.all(
+                  color: color.withValues(alpha: 0.3),
+                  width: 1.5,
+                ),
               ),
               child: Icon(
                 type == BackendType.managed
@@ -275,8 +307,8 @@ class _HostingWizardState extends State<HostingWizard> {
                       Flexible(
                         child: Text(
                           title,
-                          style: const TextStyle(
-                            color: Colors.white,
+                          style: TextStyle(
+                            color: colorScheme.onSurface,
                             fontSize: 15,
                             fontWeight: FontWeight.bold,
                           ),
@@ -291,10 +323,10 @@ class _HostingWizardState extends State<HostingWizard> {
                           vertical: 1.5,
                         ),
                         decoration: BoxDecoration(
-                          color: difficultyColor.withOpacity(0.12),
+                          color: difficultyColor.withValues(alpha: 0.12),
                           borderRadius: BorderRadius.circular(6),
                           border: Border.all(
-                            color: difficultyColor.withOpacity(0.25),
+                            color: difficultyColor.withValues(alpha: 0.25),
                             width: 1,
                           ),
                         ),
@@ -315,7 +347,7 @@ class _HostingWizardState extends State<HostingWizard> {
                       Text(
                         subtitle,
                         style: TextStyle(
-                          color: color.withOpacity(0.85),
+                          color: color.withValues(alpha: 0.85),
                           fontSize: 11,
                           fontWeight: FontWeight.w500,
                         ),
@@ -323,7 +355,9 @@ class _HostingWizardState extends State<HostingWizard> {
                       Text(
                         ' • ',
                         style: TextStyle(
-                          color: Colors.white.withOpacity(0.25),
+                          color: colorScheme.onSurfaceVariant.withValues(
+                            alpha: 0.4,
+                          ),
                           fontSize: 11,
                         ),
                       ),
@@ -331,7 +365,7 @@ class _HostingWizardState extends State<HostingWizard> {
                         child: Text(
                           description,
                           style: TextStyle(
-                            color: Colors.white.withOpacity(0.55),
+                            color: colorScheme.onSurfaceVariant,
                             fontSize: 11,
                           ),
                           maxLines: 1,
@@ -346,7 +380,7 @@ class _HostingWizardState extends State<HostingWizard> {
             const SizedBox(width: 8),
             Icon(
               Icons.chevron_right_rounded,
-              color: Colors.white.withOpacity(0.3),
+              color: colorScheme.onSurfaceVariant,
               size: 20,
             ),
           ],
@@ -355,7 +389,15 @@ class _HostingWizardState extends State<HostingWizard> {
     );
   }
 
-  Widget _buildConfigStep() {
+  Widget _buildConfigStep(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final primaryColor = _getThemeColor();
+    final buttonTextColor =
+        ThemeData.estimateBrightnessForColor(primaryColor) == Brightness.dark
+        ? Colors.white
+        : Colors.black;
+
     return Column(
       key: const ValueKey('config-step'),
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -363,17 +405,17 @@ class _HostingWizardState extends State<HostingWizard> {
         Row(
           children: [
             IconButton(
-              icon: const Icon(Icons.arrow_back, color: Colors.white70),
+              icon: Icon(Icons.arrow_back, color: colorScheme.onSurface),
               onPressed: () {
                 setState(() {
                   _currentStep = 0;
                 });
               },
             ),
-            const Text(
+            Text(
               'Configure Backend',
               style: TextStyle(
-                color: Colors.white,
+                color: colorScheme.onSurface,
                 fontSize: 20,
                 fontWeight: FontWeight.bold,
               ),
@@ -387,15 +429,16 @@ class _HostingWizardState extends State<HostingWizard> {
             urlCtrl: _sbUrlCtrl,
             anonKeyCtrl: _sbAnonKeyCtrl,
           ),
-        if (_selectedType == BackendType.managed) _buildManagedConfirmation(),
+        if (_selectedType == BackendType.managed)
+          _buildManagedConfirmation(context),
         const SizedBox(height: 32),
         SizedBox(
           width: double.infinity,
           height: 50,
           child: ElevatedButton(
             style: ElevatedButton.styleFrom(
-              backgroundColor: _getThemeColor(),
-              foregroundColor: Colors.white,
+              backgroundColor: primaryColor,
+              foregroundColor: buttonTextColor,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(12),
               ),
@@ -406,7 +449,11 @@ class _HostingWizardState extends State<HostingWizard> {
               _selectedType == BackendType.managed
                   ? 'Confirm & Continue'
                   : 'Test & Save Configuration',
-              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.bold,
+                color: buttonTextColor,
+              ),
             ),
           ),
         ),
@@ -418,13 +465,17 @@ class _HostingWizardState extends State<HostingWizard> {
     return Theme.of(context).colorScheme.primary;
   }
 
-  Widget _buildManagedConfirmation() {
+  Widget _buildManagedConfirmation(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: const Color(0xFF6366F1).withOpacity(0.1),
+        color: const Color(0xFF6366F1).withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFF6366F1).withOpacity(0.3)),
+        border: Border.all(
+          color: const Color(0xFF6366F1).withValues(alpha: 0.3),
+        ),
       ),
       child: Row(
         children: [
@@ -434,7 +485,7 @@ class _HostingWizardState extends State<HostingWizard> {
             child: Text(
               'You have selected the fully managed cloud backend. No setup or external configuration is required.',
               style: TextStyle(
-                color: Colors.white.withOpacity(0.8),
+                color: colorScheme.onSurface,
                 fontSize: 14,
                 height: 1.4,
               ),

@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:dynamic_backend_bridge/dynamic_backend_bridge.dart';
@@ -8,9 +9,11 @@ void main() {
   SharedPreferences.setMockInitialValues({});
 
   test('DynamicBackendBridge re-initialization test', () async {
+    final container = ProviderContainer();
     final config1 = AppConfig(backendType: BackendType.managed);
     await DynamicBackendBridge.initialize(
       config: config1,
+      container: container,
       defaultSupabaseUrl: 'https://managed.supabase.co',
       defaultSupabaseAnonKey:
           'managedKey1234567890123456789012345678901234567890',
@@ -27,6 +30,7 @@ void main() {
 
     await DynamicBackendBridge.initialize(
       config: config2,
+      container: container,
       defaultSupabaseUrl: 'https://managed.supabase.co',
       defaultSupabaseAnonKey:
           'managedKey1234567890123456789012345678901234567890',

@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:dynamic_backend_bridge/dynamic_backend_bridge.dart';
-import 'package:dynamic_backend_bridge/src/providers/core_providers.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -11,16 +10,19 @@ void main() async {
       await configService.getSavedConfig() ??
       AppConfig(backendType: BackendType.managed);
 
+  final container = ProviderContainer();
+
   // Initialize the Dynamic Backend Bridge with optional default managed Supabase credentials
-  final overrides = await DynamicBackendBridge.initialize(
+  await DynamicBackendBridge.initialize(
     config: config,
+    container: container,
     defaultSupabaseUrl: 'https://your-project.supabase.co',
     defaultSupabaseAnonKey: 'your-anon-key',
   );
 
   runApp(
-    ProviderScope(
-      overrides: overrides,
+    UncontrolledProviderScope(
+      container: container,
       child: MyApp(configService: configService),
     ),
   );
@@ -46,8 +48,9 @@ class HomeScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final db = ref.read(databaseRepositoryProvider);
-    final auth = ref.read(authRepositoryProvider);
+    // Watch instead of read so the UI rebuilds if backend state changes
+    final db = ref.watch(databaseRepositoryProvider);
+    final auth = ref.watch(authRepositoryProvider);
 
     return Scaffold(
       appBar: AppBar(
@@ -66,13 +69,13 @@ class HomeScreen extends ConsumerWidget {
                       return null;
                     },
                     onComplete: (newConfig) async {
-                      final newOverrides = await DynamicBackendBridge.initialize(
+                      await DynamicBackendBridge.initialize(
                         config: newConfig,
+                        ref: ref,
                         defaultSupabaseUrl: 'https://your-project.supabase.co',
                         defaultSupabaseAnonKey: 'your-anon-key',
                       );
-                      // In a real app, you would need to rebuild the ProviderScope with new overrides,
-                      // or use a mutable provider to swap the clients out.
+
                       if (context.mounted) {
                         Navigator.of(context).pop();
                       }

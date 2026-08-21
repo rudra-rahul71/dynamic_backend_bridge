@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -9,13 +10,17 @@ import 'services/remote_notification_service.dart';
 import 'providers/core_providers.dart';
 
 class DynamicBackendBridge {
-  /// Initializes Supabase auth and database implementations dynamically, and returns
-  /// a list of Riverpod [Override]s to be injected into the [ProviderScope].
+  /// Initializes Supabase auth and database implementations dynamically, and updates
+  /// the Riverpod state.
+  ///
+  /// Provide either a [container] (for initial app boot) or a [ref] (for runtime UI switching).
   ///
   /// For [BackendType.managed], [defaultSupabaseUrl] and [defaultSupabaseAnonKey] will be used.
   /// For [BackendType.customSupabase], the endpoint and key stored in [config] are used.
-  static Future<List<Override>> initialize({
+  static Future<void> initialize({
     required AppConfig config,
+    ProviderContainer? container,
+    WidgetRef? ref,
     String? defaultSupabaseUrl,
     String? defaultSupabaseAnonKey,
     String dbSchema = 'public',
@@ -25,19 +30,35 @@ class DynamicBackendBridge {
     String defaultAndroidIcon = 'app_icon',
     bool enableRemoteNotifications = false,
     String? appId,
+    NotificationService? notificationService,
   }) async {
-    final notifService = LocalNotificationService();
-    await notifService.initialize(
-      defaultChannelId: defaultNotificationChannelId,
-      defaultChannelName: defaultNotificationChannelName,
-      defaultChannelDescription: defaultNotificationChannelDesc,
-      defaultAndroidIcon: defaultAndroidIcon,
+    assert(
+      container != null || ref != null,
+      'You must provide either a ProviderContainer or WidgetRef',
     );
+
+    final notifService = notificationService ?? LocalNotificationService();
+    try {
+      await notifService.initialize(
+        defaultChannelId: defaultNotificationChannelId,
+        defaultChannelName: defaultNotificationChannelName,
+        defaultChannelDescription: defaultNotificationChannelDesc,
+        defaultAndroidIcon: defaultAndroidIcon,
+      );
+    } catch (e) {
+      debugPrint('LocalNotificationService initialization skipped/failed: $e');
+    }
 
     RemoteNotificationService? remoteNotifService;
     if (enableRemoteNotifications) {
       remoteNotifService = FCMNotificationService();
-      await remoteNotifService.initialize();
+      try {
+        await remoteNotifService.initialize();
+      } catch (e) {
+        debugPrint(
+          'RemoteNotificationService initialization skipped/failed: $e',
+        );
+      }
     }
 
     // Dispose existing Supabase instance if previously initialized to allow hot swapping backend endpoints
@@ -60,22 +81,27 @@ class DynamicBackendBridge {
     );
 
     final client = Supabase.instance.client;
-    
+
     final authRepo = SupabaseAuthImpl(
       client: client,
       remoteNotificationService: remoteNotifService,
       appId: appId,
     );
-    
+
     final dbRepo = SupabaseDatabaseImpl(client: client, schema: dbSchema);
 
-    return [
-      supabaseClientProvider.overrideWithValue(client),
-      authRepositoryProvider.overrideWithValue(authRepo),
-      databaseRepositoryProvider.overrideWithValue(dbRepo),
-      notificationServiceProvider.overrideWithValue(notifService),
-      if (remoteNotifService != null)
-        remoteNotificationServiceProvider.overrideWithValue(remoteNotifService),
-    ];
+    final backendState = BackendState(
+      client: client,
+      authRepo: authRepo,
+      dbRepo: dbRepo,
+      notifService: notifService,
+      remoteNotifService: remoteNotifService,
+    );
+
+    if (container != null) {
+      container.read(backendStateProvider.notifier).setState(backendState);
+    } else if (ref != null) {
+      ref.read(backendStateProvider.notifier).setState(backendState);
+    }
   }
 }

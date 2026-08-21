@@ -90,19 +90,10 @@ class SupabaseDatabaseImpl implements DatabaseRepository {
           FilterOperator.equal => query.eq(filter.field, val),
           FilterOperator.notEqual => query.neq(filter.field, val),
           FilterOperator.greaterThan => query.gt(filter.field, val),
-          FilterOperator.greaterThanOrEqual => query.gte(
-            filter.field,
-            val,
-          ),
+          FilterOperator.greaterThanOrEqual => query.gte(filter.field, val),
           FilterOperator.lessThan => query.lt(filter.field, val),
-          FilterOperator.lessThanOrEqual => query.lte(
-            filter.field,
-            val,
-          ),
-          FilterOperator.inFilter => query.inFilter(
-            filter.field,
-            val as List,
-          ),
+          FilterOperator.lessThanOrEqual => query.lte(filter.field, val),
+          FilterOperator.inFilter => query.inFilter(filter.field, val as List),
         };
       }
     }
@@ -134,22 +125,13 @@ class SupabaseDatabaseImpl implements DatabaseRepository {
         final val = _serializeFilterValue(filter.value);
         filterBuilder = switch (filter.operator) {
           FilterOperator.equal => filterBuilder.eq(filter.field, val),
-          FilterOperator.notEqual => filterBuilder.neq(
-            filter.field,
-            val,
-          ),
-          FilterOperator.greaterThan => filterBuilder.gt(
-            filter.field,
-            val,
-          ),
+          FilterOperator.notEqual => filterBuilder.neq(filter.field, val),
+          FilterOperator.greaterThan => filterBuilder.gt(filter.field, val),
           FilterOperator.greaterThanOrEqual => filterBuilder.gte(
             filter.field,
             val,
           ),
-          FilterOperator.lessThan => filterBuilder.lt(
-            filter.field,
-            val,
-          ),
+          FilterOperator.lessThan => filterBuilder.lt(filter.field, val),
           FilterOperator.lessThanOrEqual => filterBuilder.lte(
             filter.field,
             val,

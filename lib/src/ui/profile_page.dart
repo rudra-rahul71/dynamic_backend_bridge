@@ -64,6 +64,7 @@ class _DynamicProfilePageState extends ConsumerState<DynamicProfilePage> {
     final theme = Theme.of(context);
     final primaryColor = theme.colorScheme.primary;
     final currentUser = ref.read(authRepositoryProvider).currentUser;
+    final currentThemeMode = ref.watch(themeModeProvider);
     final displayEmail =
         widget.userEmail ?? currentUser?.email ?? 'Unknown User';
 
@@ -133,6 +134,96 @@ class _DynamicProfilePageState extends ConsumerState<DynamicProfilePage> {
                 ),
               ),
             ),
+            const SizedBox(height: 24),
+
+            // Theme / Appearance Card
+            Card(
+              color: theme.colorScheme.surface,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+                side: BorderSide(
+                  color: theme.colorScheme.onSurface.withValues(alpha: 0.08),
+                ),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(20.0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.palette_outlined,
+                          size: 22,
+                          color: primaryColor,
+                        ),
+                        const SizedBox(width: 10),
+                        Text(
+                          'Appearance',
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      'Select a color theme for this device',
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _ThemeOptionTile(
+                            icon: Icons.brightness_auto_rounded,
+                            label: 'System',
+                            mode: ThemeMode.system,
+                            currentMode: currentThemeMode,
+                            onTap: () {
+                              ref
+                                  .read(themeModeProvider.notifier)
+                                  .setThemeMode(ThemeMode.system);
+                            },
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: _ThemeOptionTile(
+                            icon: Icons.light_mode_rounded,
+                            label: 'Light',
+                            mode: ThemeMode.light,
+                            currentMode: currentThemeMode,
+                            onTap: () {
+                              ref
+                                  .read(themeModeProvider.notifier)
+                                  .setThemeMode(ThemeMode.light);
+                            },
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: _ThemeOptionTile(
+                            icon: Icons.dark_mode_rounded,
+                            label: 'Dark',
+                            mode: ThemeMode.dark,
+                            currentMode: currentThemeMode,
+                            onTap: () {
+                              ref
+                                  .read(themeModeProvider.notifier)
+                                  .setThemeMode(ThemeMode.dark);
+                            },
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
             const SizedBox(height: 32),
 
             // Sign Out Button matching original design
@@ -169,6 +260,79 @@ class _DynamicProfilePageState extends ConsumerState<DynamicProfilePage> {
                   fontWeight: FontWeight.bold,
                   fontSize: 15,
                 ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ThemeOptionTile extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final ThemeMode mode;
+  final ThemeMode currentMode;
+  final VoidCallback onTap;
+
+  const _ThemeOptionTile({
+    required this.icon,
+    required this.label,
+    required this.mode,
+    required this.currentMode,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final isSelected = mode == currentMode;
+    final isDark = theme.brightness == Brightness.dark;
+
+    final selectedBg = colorScheme.primary.withValues(
+      alpha: isDark ? 0.18 : 0.12,
+    );
+    final unselectedBg = isDark
+        ? const Color(0xFF262626)
+        : colorScheme.surfaceContainerHighest.withValues(alpha: 0.35);
+
+    final selectedBorder = colorScheme.primary;
+    final unselectedBorder = colorScheme.onSurface.withValues(alpha: 0.1);
+
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        curve: Curves.easeInOut,
+        padding: const EdgeInsets.symmetric(vertical: 14.0, horizontal: 8.0),
+        decoration: BoxDecoration(
+          color: isSelected ? selectedBg : unselectedBg,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: isSelected ? selectedBorder : unselectedBorder,
+            width: isSelected ? 2.0 : 1.0,
+          ),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              icon,
+              size: 24,
+              color: isSelected
+                  ? colorScheme.primary
+                  : colorScheme.onSurfaceVariant,
+            ),
+            const SizedBox(height: 8),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                color: isSelected ? colorScheme.primary : colorScheme.onSurface,
               ),
             ),
           ],

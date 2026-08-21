@@ -38,10 +38,8 @@ In your application's `main()` or bootstrapping sequence, check for any saved co
 
 ```dart
 import 'package:flutter/material.dart';
-import 'package:get_it/get_it.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:dynamic_backend_bridge/dynamic_backend_bridge.dart';
-
-final getIt = GetIt.instance;
 
 // Centralize credentials in a single environment class or --dart-define
 class AppEnvironment {
@@ -56,10 +54,10 @@ class AppEnvironment {
 }
 
 // Single helper function to initialize backend
-Future<void> initializeBackend(AppConfig config) async {
+Future<void> initializeBackend(AppConfig config, ProviderContainer container) async {
   await DynamicBackendBridge.initialize(
     config: config,
-    getIt: getIt,
+    container: container,
     defaultSupabaseUrl: AppEnvironment.defaultSupabaseUrl,
     defaultSupabaseAnonKey: AppEnvironment.defaultSupabaseAnonKey,
   );
@@ -70,14 +68,18 @@ Future<void> main() async {
 
   final configService = ConfigService();
   final savedConfig = await configService.getSavedConfig();
+  final container = ProviderContainer();
 
   if (savedConfig != null) {
-    await initializeBackend(savedConfig);
+    await initializeBackend(savedConfig, container);
   }
 
-  runApp(MyApp(
-    configService: configService,
-    initialConfig: savedConfig,
+  runApp(UncontrolledProviderScope(
+    container: container,
+    child: MyApp(
+      configService: configService,
+      initialConfig: savedConfig,
+    ),
   ));
 }
 ```
@@ -90,17 +92,25 @@ If no configuration exists on startup, present the `HostingWizard` widget to onb
 HostingWizard(
   configService: widget.configService,
   onValidate: (AppConfig config) async {
-    // Validate configuration health checks (offline test / credentials sanity check)
+    // Validate configuration health checks
     try {
-      await initializeBackend(config);
-      final auth = getIt<AuthRepository>();
+      // Create a temporary container for validation
+      final tempContainer = ProviderContainer();
+      await initializeBackend(config, tempContainer);
+      final auth = tempContainer.read(authRepositoryProvider);
       return await auth.validateConnection();
     } catch (e) {
       return e.toString();
     }
   },
-  onComplete: (AppConfig config) {
-    // Navigate or update state to load main application flow
+  onComplete: (AppConfig config) async {
+    // Swap backend state dynamically at runtime using WidgetRef
+    await DynamicBackendBridge.initialize(
+      config: config,
+      ref: ref,
+      defaultSupabaseUrl: AppEnvironment.defaultSupabaseUrl,
+      defaultSupabaseAnonKey: AppEnvironment.defaultSupabaseAnonKey,
+    );
   },
 )
 ```
@@ -110,7 +120,7 @@ HostingWizard(
 Access authentication singletons dynamically from the locator:
 
 ```dart
-final auth = getIt<AuthRepository>();
+final auth = ref.read(authRepositoryProvider);
 
 // Sign In
 final user = await auth.signIn('user@example.com', 'password');
@@ -145,7 +155,7 @@ class Task {
 
 // Instantiate collection wrapper
 final taskCollection = TypedCollection<Task>(
-  repo: getIt<DatabaseRepository>(),
+  repo: ref.read(databaseRepositoryProvider),
   collectionName: 'tasks',
   toMap: (task) => task.toMap(),
   fromMap: (map, id) => Task.fromMap(map, id),

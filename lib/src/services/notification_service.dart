@@ -123,8 +123,7 @@ class LocalNotificationService implements NotificationService {
       _initCompleter?.complete();
     } catch (e, stack) {
       debugPrint('LocalNotificationService initialization failed: $e\n$stack');
-      _initCompleter?.completeError(e, stack);
-      _initCompleter = null;
+      _initCompleter?.complete();
     }
   }
 

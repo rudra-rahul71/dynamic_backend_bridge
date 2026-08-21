@@ -1,3 +1,4 @@
+export 'src/services/theme_service.dart';
 export 'src/models/app_config.dart';
 export 'src/services/config_service.dart';
 export 'src/services/notification_service.dart';
@@ -13,4 +14,6 @@ export 'src/ui/hosting_wizard.dart';
 export 'src/ui/sign_in_page.dart';
 export 'src/ui/profile_page.dart';
 export 'src/ui/app_banner.dart';
+export 'src/providers/core_providers.dart';
 export 'package:firebase_messaging/firebase_messaging.dart' show RemoteMessage;
+export 'package:flutter/material.dart' show ThemeMode;
