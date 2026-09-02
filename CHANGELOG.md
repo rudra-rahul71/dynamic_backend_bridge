@@ -1,3 +1,12 @@
+## 0.0.7
+
+* **Push & Local Notifications:** Added `NotificationService` for local notification scheduling, immediate display, timezone configuration, and channel management; added `RemoteNotificationService` for Firebase Cloud Messaging (FCM) integration, APNS token handling, and foreground FCM stream management.
+* **In-App Banner Notifications:** Added `AppBannerService` and `AppBannerWidget` for presenting customizable floating overlay banners (info, success, warning, error) with auto-dismiss timers, action callbacks, and seamless foreground FCM message integration.
+* **Database Query & Batch Enhancements:** Added batch operations (`saveMapBatch`, `deleteMapBatch`, `saveBatch`, `deleteBatch`), ordering (`orderBy`, `ascending`), pagination (`limit`, `offset`), and rich query filtering support (`QueryFilter`).
+* **Riverpod State Architecture:** Integrated Riverpod providers (`core_providers.dart`) including `authRepositoryProvider`, `databaseRepositoryProvider`, `currentUserProvider`, `themeModeProvider`, `notificationServiceProvider`, and `remoteNotificationServiceProvider`.
+* **Theming & Appearance:** Added persistent `ThemeService` and configurable `AppTheme` with custom color palette styling, font hierarchy, and theme mode toggle support (System, Light, Dark).
+* **UI & Testing Improvements:** Enhanced `HostingWizard`, `SignInPage`, and `DynamicProfilePage` UI components with responsive layouts and theme integration; expanded automated unit and widget test coverage.
+
 ## 0.0.6
 
 * Added built-in `ProfilePage` UI component for managing user profile details and backend configuration.
